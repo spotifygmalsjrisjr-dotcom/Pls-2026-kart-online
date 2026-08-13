@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PLS 2026 Online</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080b18;color:#fff;font-family:Arial,sans-serif;padding:16px}
+.wrap{max-width:760px;margin:auto}.box{background:#12162c;border:1px solid #ffffff1c;border-radius:20px;padding:18px;margin-top:15px}
+h1{margin:0}.muted{opacity:.75}.row{display:flex;gap:8px;flex-wrap:wrap}input{flex:1;min-width:180px;background:#080b18;color:#fff;border:1px solid #ffffff25;border-radius:12px;padding:13px;font-size:16px}
+button{border:0;border-radius:12px;padding:11px 14px;background:#694cff;color:#fff;font-weight:800;cursor:pointer}
+button:disabled{opacity:.5}.player{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#ffffff0b;padding:11px;border-radius:12px;margin-top:8px}.status{padding:10px;background:#ffffff09;border-radius:12px;margin:10px 0}.hidden{display:none}
+</style></head><body><div class="wrap">
+<div class="box"><h1>🌐 PLS 2026 ONLINE</h1><p class="muted">Gerçek zamanlı oyuncu lobisi</p>
+<div id="login" class="row"><input id="name" maxlength="18" placeholder="İsmini yaz"><button id="join">ONLINE'A GİR</button></div>
+<div id="game" class="hidden">
+<div class="status">👤 <b id="me"></b> · <span id="conn">Bağlanıyor...</span> · 🎴 Hak: <b id="rights">20</b>/20</div>
+<div class="row"><button id="pack">🎴 KART AÇ</button><button id="logout">ÇIKIŞ</button></div>
+<h3>👥 ONLINE OYUNCULAR</h3><div id="players"></div>
+<div id="notice" class="status hidden"></div>
+</div></div></div>
+<script>
+let ws=null,myName="",rights=20;
+const $=id=>document.getElementById(id);
+$("join").onclick=()=>{
+ myName=$("name").value.trim(); if(!myName)return;
+ $("login").classList.add("hidden");$("game").classList.remove("hidden");$("me").textContent=myName;
+ const proto=location.protocol==="https:"?"wss":"ws";
+ ws=new WebSocket(proto+"://"+location.host);
+ ws.onopen=()=>{ $("conn").textContent="🟢 Bağlı"; ws.send(JSON.stringify({type:"join",name:myName})); };
+ ws.onclose=()=>$("conn").textContent="🔴 Bağlantı kesildi";
+ ws.onmessage=e=>handle(JSON.parse(e.data));
+};
+function handle(m){
+ if(m.type==="players")renderPlayers(m.players);
+ if(m.type==="rights"){rights=m.rights;$("rights").textContent=rights}
+ if(m.type==="notice"){show(m.text)}
+ if(m.type==="match_request"){
+   const ok=confirm(m.from+" sana maç isteği gönderdi. Kabul et?");
+   if(ok)ws.send(JSON.stringify({type:"match_accept",requestId:m.requestId}));
+   else ws.send(JSON.stringify({type:"match_decline",requestId:m.requestId}));
+ }
+ if(m.type==="match_result"){
+   show("🏟️ "+m.a+" "+m.scoreA+" - "+m.scoreB+" "+m.b+"<br><small>Maç simüle edildi.</small>");
+ }
+}
+function renderPlayers(list){
+ $("players").innerHTML="";
+ list.filter(p=>p.name!==myName).forEach(p=>{
+  const d=document.createElement("div");d.className="player";
+  const n=document.createElement("b");n.textContent=p.name;
+  const b=document.createElement("button");b.textContent="⚽ MAÇ İSTEĞİ";b.onclick=()=>ws.send(JSON.stringify({type:"match_request",to:p.id}));
+  d.append(n,b);$("players").appendChild(d);
+ });
+}
+function show(t){$("notice").innerHTML=t;$("notice").classList.remove("hidden")}
+$("pack").onclick=()=>{if(rights>0)ws.send(JSON.stringify({type:"pack_open"}));else show("20 kart hakkını kullandın.")};
+$("logout").onclick=()=>location.reload();
+</script></body></html>
